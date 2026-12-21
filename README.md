@@ -1,6 +1,6 @@
 # Activity panel
 
-Admin panel for the women's learning apps (രമ കൈത്താങ്ങ് / Rama Kaithangu, पिंकी पॉवर / PinkyPower).
+Admin panel for the women's apps: രമ കൈത്താങ്ങ് (Rama Kaithangu), पिंकी पॉवर (PinkyPower) and ബീന കൂട്ടായി (Beena Koottayi).
 
 - **Activity**: who is using each app right now, live activity, users and daily charts.
 - **Video clips**: search YouTube, pick a 1-minute part, and send it to an app.

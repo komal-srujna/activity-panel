@@ -264,7 +264,9 @@ const APPS = {
   "rama-kaithangu": { name: "രമ കൈത്താങ്ങ്", short: "Rama Kaithangu", lang: "ml" },
   "pinkypower": { name: "पिंकी पॉवर", short: "PinkyPower", lang: "mr", shortVideos: true,
     categories: { skin: "Skin care", hair: "Hair care", exercise: "Exercise", yoga: "Yoga & meditation", food: "Food",
-                  period: "Periods", sleep: "Sleep", mind: "Mind & mood", hygiene: "Hygiene", general: "General self-care" } }
+                  period: "Periods", sleep: "Sleep", mind: "Mind & mood", hygiene: "Hygiene", general: "General self-care" } },
+  "beena-koottayi": { name: "ബീന കൂട്ടായി", short: "Beena Koottayi", lang: "ml",
+    categories: { selfdefence: "Self-defence", rights: "Women's rights & law", safety: "Safety", general: "General" } }
 };
 const LANGS = { ml: "Malayalam", hi: "Hindi", ta: "Tamil", te: "Telugu", kn: "Kannada", mr: "Marathi", bn: "Bengali", gu: "Gujarati", en: "English" };
 const SERIES = {
@@ -315,7 +317,9 @@ function describe(e) {
   const course = e.series ? esc(seriesName(e.series)) : "";
   switch (e.event) {
     case "app_open": return ["open", "Opened", "Opened the app"];
-    case "tab_view": return ["open", "Tab", "Switched to the " + (e.category === "other" ? "Other information" : "Stitching") + " tab"];
+    case "tab_view": return ["open", "Tab", "Switched to the " + ({ other: "Other information", stitch: "Stitching", help: "Helplines", groups: "Support groups", videos: "Videos" }[e.category] || esc(e.category || "")) + " tab"];
+    case "call": return ["done", "Call", "Tapped to call " + (t || "a number")];
+    case "topic_open": return ["video", "Topic", "Opened video topic " + t];
     case "series_open": return ["open", "Course", "Opened course " + (t || course)];
     case "lesson_play": return ["play", "Play", "Playing lesson " + esc(e.lesson) + " of " + course + (t ? " — " + t : "")];
     case "lesson_done": return ["done", "Done", "Completed lesson " + esc(e.lesson) + " of " + course + (t ? " — " + t : "")];
@@ -671,13 +675,19 @@ const CAT_HINTS = {
              "व्यायाम", "कसरत", "चालणे", "वजन", "पोटाची चरबी", "एक्सरसाइज", "वर्कआउट"],
   mind: ["stress", "anxiety", "mental", "mood", "calm", "depress", "confidence", "self love", "happiness", "motivation", "overthinking",
          "ताण", "चिंता", "=मन", "मनाचे", "आत्मविश्वास", "आनंद", "तणाव", "मानसिक", "प्रेरणा"],
+  selfdefence: ["self defence", "self defense", "self-defence", "self-defense", "martial art", "karate", "kalari", "pepper spray", "escape from", "krav maga",
+                "സ്വയരക്ഷ", "സ്വയം പ്രതിരോധ", "ആത്മരക്ഷ", "കരാട്ടെ", "കളരി", "आत्मरक्षा"],
+  rights: ["=law", "=laws", "legal", "rights", "=act", "court", "=fir", "complaint", "police", "posh", "dowry", "domestic violence", "harassment", "divorce", "maintenance", "advocate",
+           "നിയമ", "അവകാശ", "കോടതി", "പരാതി", "പോലീസ്", "സ്ത്രീധന", "പീഡന", "കാനൂൻ", "कानून", "अधिकार"],
+  safety: ["safety", "=safe", "cyber", "online fraud", "travel", "stalking", "alert", "helpline", "സുരക്ഷ", "സൈബർ", "യാത്ര", "सुरक्षा"],
   food: ["food", "diet", "nutrition", "recipe", "healthy eating", "breakfast", "protein", "=iron", "calcium", "drink", "salad", "fruit", "anemia", "anaemia",
          "आहार", "जेवण", "नाश्ता", "पाणी", "पौष्टिक", "रेसिपी", "खाना", "भोजन", "पोषण"]
 };
-function guessCat(query, title, tags, description) {
+function guessCat(query, title, tags, description, allowed) {
   const parts = [[String(title || ""), 3], [(tags || []).join(" "), 2], [String(query || ""), 2], [String(description || "").slice(0, 600), 1]];
   let best = "", bestScore = 0;
   for (const k in CAT_HINTS) {
+    if (allowed && !allowed[k]) continue;
     let score = 0;
     for (const [text, weight] of parts) {
       const t = text.toLowerCase(), tokens = t.split(/[^\p{L}\p{M}\p{N}]+/u);
@@ -867,7 +877,7 @@ async function runYtSearch(e) {
       const v = { id: x.id, title: x.snippet.title, channel: x.snippet.channelTitle, description: x.snippet.description,
         duration: isoDur(x.contentDetails.duration), views: x.statistics && x.statistics.viewCount != null ? +x.statistics.viewCount : null,
         thumb: (x.snippet.thumbnails && (x.snippet.thumbnails.high || x.snippet.thumbnails.medium || x.snippet.thumbnails.default) || {}).url || "",
-        langOk: lang ? langOf.get(x.id) >= 3 : null, tab: defTab, category: guessCat(q, x.snippet.title, x.snippet.tags, x.snippet.description), appTitle: x.snippet.title.slice(0, 90) };
+        langOk: lang ? langOf.get(x.id) >= 3 : null, tab: defTab, category: guessCat(q, x.snippet.title, x.snippet.tags, x.snippet.description, appCats()), appTitle: x.snippet.title.slice(0, 90) };
       Object.assign(v, bestMinute(v, q));
       return v;
     }).filter(v => v.duration > 0);
