@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --rose:#8A1F51; --rose2:#B0306A; --pink:#FCE8F0; --gold:#FFD166; --ink:#22151c; --muted:#6f5a64; --line:#eedde5; --bg:#faf6f8; --card:#fff; --green:#1f9d57; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Inter,"Noto Sans Malayalam",system-ui,sans-serif; }
+  button, input, select { font:inherit; }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none!important; transition:none!important; } }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<style>
+  #login { min-height:100vh; display:grid; place-items:center; background:linear-gradient(135deg,#E0457B,var(--rose)); padding:20px; }
+  #login form { background:#fff; width:100%; max-width:380px; border-radius:20px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #login h1 { margin:10px 0 2px; font-size:24px; }
+  #login p { margin:0 0 18px; color:var(--muted); font-size:14px; }
+  #login label { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
+  #login input { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:10px; font-size:16px; }
+  #login button { width:100%; margin-top:18px; padding:13px; border:0; border-radius:10px; background:var(--rose2); color:#fff; font-weight:600; font-size:16px; cursor:pointer; }
+  #login .err { color:#b3261e; font-size:13px; margin-top:12px; min-height:18px; }
+  .logo { width:52px; height:52px; border-radius:14px; display:block; }
+</style>
+<section id="login" hidden>
+  <form id="lf">
+    <img class="logo" alt="" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23E0457B'/%3E%3Cstop offset='1' stop-color='%238A1F51'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='104' height='104' rx='26' fill='url(%23b)'/%3E%3Cpath d='M39 57 Q48 53 57 57 L61 72 Q66 86 68 95 L28 95 Q30 86 35 72 Z' fill='%23fff'/%3E%3Cpath d='M55 56 Q59.5 58 58 63 L35 89 Q31.5 92 28.6 94 Q30 85 35 72 Z' fill='%23FFD3E3'/%3E%3Crect x='45.6' y='49' width='4.8' height='6' rx='2' fill='%23fff'/%3E%3Ccircle cx='48' cy='44' r='7.5' fill='%23fff'/%3E%3Ccircle cx='41.4' cy='40.4' r='4.6' fill='%23fff'/%3E%3Cpath d='M62.9 35 L64.5 23 L68.8 23.5 L67.3 35.4 Z' fill='%23FFD166'/%3E%3Cpath d='M66.6 19.6 C60.8 15.8 63.2 10 67.2 6 C67.4 9.6 71.8 11 71 15.6 C70.6 18 69 19.4 66.6 19.6 Z' fill='%23FF9F45'/%3E%3Cpath d='M55 58 Q61.5 49 64.6 37.5' stroke='%23fff' stroke-width='5.5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='65' cy='35' r='3.4' fill='%23fff'/%3E%3C/svg%3E">
+    <h1>Activity panel</h1>
+    <p>Sign in with your Supabase admin account.</p>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button id="lb">Sign in</button>
+    <div class="err" id="lerr"></div>
+  </form>
+</section>
+
+<!-- ============ PANEL ============ -->
+<style>
+  #panel header { background:var(--rose); color:#fff; padding:18px clamp(14px,3vw,32px) 0; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; max-width:1400px; margin:0 auto; }
+  .bar h1 { font-size:22px; margin:0; flex:1; display:flex; align-items:center; gap:12px; white-space:nowrap; }
+  .views { display:flex; background:rgba(255,255,255,.12); border-radius:11px; padding:3px; gap:3px; }
+  .views button { border:0; background:none; color:#fff; padding:8px 14px; border-radius:9px; font-weight:600; cursor:pointer; min-height:38px; }
+  .views button.on { background:#fff; color:var(--rose); }
+  body.v-clips .ctl, body.v-clips .kpis, body.v-clips #actMain { display:none; }
+  body:not(.v-clips) #clipsView { display:none; }
+  .bar .logo { width:40px; height:40px; border-radius:11px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .ctl select, .ctl button { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.28); border-radius:9px; padding:8px 10px; min-height:40px; cursor:pointer; }
+  .ctl select option { color:var(--ink); }
+  .live { font-size:13px; display:flex; align-items:center; gap:7px; opacity:.95; white-space:nowrap; }
+  .live i { width:9px; height:9px; border-radius:50%; background:#7CF0A9; box-shadow:0 0 0 0 rgba(124,240,169,.7); animation:pulse 2s infinite; }
+  .live.off i { background:#ffb4a8; animation:none; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 9px rgba(124,240,169,0); } 100% { box-shadow:0 0 0 0 rgba(124,240,169,0); } }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1px; background:rgba(255,255,255,.18); max-width:1400px; margin:18px auto 0; border-radius:14px 14px 0 0; overflow:hidden; }
+  .kpi { background:var(--rose); padding:14px 16px 16px; }
+  .kpi b { display:block; font-size:30px; line-height:1.1; font-weight:700; }
+  .kpi span { font-size:12.5px; opacity:.85; }
+  .kpi.now b { color:var(--gold); }
+  .err-banner { max-width:1400px; margin:14px auto 0; background:#fff3cd; color:#5c4400; border-radius:10px; padding:12px 14px; font-size:14px; }
+  .err-banner code { background:rgba(0,0,0,.06); padding:1px 5px; border-radius:4px; }
+</style>
+<section id="panel" hidden>
+  <header>
+    <div class="bar">
+      <h1><img class="logo" alt="" id="hlogo"><span id="viewTitle">Activity panel</span></h1>
+      <nav class="views"><button type="button" data-view="activity" class="on">Activity</button><button type="button" data-view="clips">Video clips</button></nav>
+      <div class="ctl">
+        <select id="fApp" aria-label="App"></select>
+        <select id="fLang" aria-label="Language"></select>
+        <select id="fRange" aria-label="Period">
+          <option value="0">Today</option><option value="6" selected>Last 7 days</option><option value="29">Last 30 days</option><option value="89">Last 90 days</option>
+        </select>
+        <span class="live" id="live"><i></i><span id="liveTxt">Live</span></span>
+        <button id="out" type="button">Sign out</button>
+      </div>
+    </div>
+    <div id="banner"></div>
+    <div class="kpis" id="kpis"></div>
+  </header>
+
+  <style>
+    main { max-width:1400px; margin:0 auto; padding:20px clamp(14px,3vw,32px) 60px; display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:20px; }
+    @media (max-width:980px){ main { grid-template-columns:minmax(0,1fr); } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+    .card h2 { font-size:16px; margin:0 0 2px; }
+    .card .sub { color:var(--muted); font-size:13px; margin:0 0 12px; }
+    .col { display:grid; gap:20px; align-content:start; }
+    .now-list { display:grid; gap:8px; }
+    .nowu { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 12px; border-radius:12px; background:var(--bg); cursor:pointer; border:1px solid transparent; }
+    .nowu:hover { border-color:var(--line); }
+    .dot { width:10px; height:10px; border-radius:50%; background:#c9b6bf; }
+    .dot.on { background:var(--green); box-shadow:0 0 0 4px rgba(31,157,87,.15); }
+    .who { font-weight:600; font-size:14px; }
+    .what { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ago { font-size:12.5px; color:var(--muted); white-space:nowrap; text-align:right; }
+    .tag { display:inline-block; font-size:11.5px; font-weight:600; padding:1px 7px; border-radius:6px; background:var(--pink); color:var(--rose2); margin-left:6px; vertical-align:1px; }
+    .empty { color:var(--muted); font-size:14px; padding:14px 4px; }
+    .feed { max-height:560px; overflow:auto; margin:0 -6px; }
+    .ev { display:grid; grid-template-columns:78px minmax(0,1fr); gap:12px; padding:9px 6px; border-top:1px solid var(--line); font-size:14px; }
+    .ev:first-child { border-top:0; }
+    .ev .t { color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+    .ev .d { overflow-wrap:anywhere; }
+    .ev .u { color:var(--rose2); font-weight:600; cursor:pointer; }
+    .ev.new { animation:flash 2.5s ease-out; }
+    @keyframes flash { from { background:#fff4c2; } to { background:transparent; } }
+    .kind { display:inline-block; min-width:62px; font-size:11.5px; font-weight:600; padding:1px 6px; border-radius:5px; margin-right:6px; text-align:center; }
+    .k-play { background:#e3f1ff; color:#1557a0; } .k-done { background:#dff5e8; color:#17703f; } .k-search { background:#f1e7ff; color:#5b2ba8; }
+    .k-video { background:#ffe7e3; color:#a1301c; } .k-open { background:#eee; color:#444; } .k-save { background:var(--pink); color:var(--rose2); }
+    .bars { display:grid; gap:6px; }
+    .brow { display:grid; grid-template-columns:minmax(0,1fr) 48px; gap:10px; align-items:center; font-size:13.5px; }
+    .brow .lab { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:3px; }
+    .brow .track { height:8px; background:#f3e8ed; border-radius:5px; overflow:hidden; }
+    .brow .fill { height:100%; background:linear-gradient(90deg,#E0457B,var(--rose)); border-radius:5px; }
+    .brow .n { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+    .chart { display:flex; align-items:flex-end; gap:4px; height:150px; padding-top:8px; }
+    .chart .c { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px; height:100%; }
+    .chart .c i { display:block; width:100%; max-width:34px; background:linear-gradient(180deg,#E0457B,var(--rose)); border-radius:5px 5px 0 0; min-height:2px; }
+    .chart .c b { font-size:11px; font-weight:600; }
+    .chart .c span { font-size:10.5px; color:var(--muted); white-space:nowrap; }
+    .full { grid-column:1 / -1; }
+    .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .tools input { padding:9px 12px; border:1px solid var(--line); border-radius:9px; min-width:220px; font-size:15px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; cursor:pointer; user-select:none; }
+    th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+    tbody tr { cursor:pointer; } tbody tr:hover { background:#fdf5f8; }
+    .scroll { overflow-x:auto; }
+    @media (max-width:600px){ .stack thead{display:none} .stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)} .stack td{border:0;padding:2px 0 2px 8.5em;text-align:left!important;position:relative} .stack td::before{content:attr(data-l);position:absolute;left:0;width:8em;color:var(--muted);font-size:12px} }
+  </style>
+  <main id="actMain">
+    <div class="col">
+      <div class="card">
+        <h2>Right now</h2>
+        <p class="sub">People active in the last 30 minutes and what they did last. Green = active in the last 5 minutes.</p>
+        <div class="now-list" id="now"></div>
+      </div>
+      <div class="card">
+        <h2>Live activity</h2>
+        <p class="sub">Every action as it arrives. Refreshes every 10 seconds. Tap a user to see their history.</p>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card"><h2>Daily users</h2><p class="sub" id="dailySub"></p><div class="chart" id="daily"></div></div>
+      <div class="card"><h2>Most played lessons</h2><p class="sub">Plays in the selected period</p><div class="bars" id="lessons"></div></div>
+      <div class="card"><h2>What people search for</h2><p class="sub">Typed and voice searches</p><div class="bars" id="searches"></div></div>
+      <div class="card"><h2>YouTube cards opened</h2><p class="sub">Videos on the home tabs</p><div class="bars" id="videos"></div></div>
+    </div>
+    <div class="card full">
+      <div class="tools">
+        <div><h2>All users</h2><p class="sub" style="margin:0" id="usersSub"></p></div>
+        <input id="uq" type="search" placeholder="Find by user ID or last activity…" aria-label="Find user">
+      </div>
+      <div class="scroll"><table class="stack" id="users"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </main>
+
+  <style>
+    #clipsView { max-width:1400px; margin:0 auto; padding:20px clamp(14px,3vw,32px) 60px; display:grid; gap:20px; }
+    .sform { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:10px; }
+    @media (max-width:760px){ .sform { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .sform input[type=search] { grid-column:1 / -1; } }
+    .sform input, .sform select, .keyrow input { padding:11px 13px; border:1px solid var(--line); border-radius:10px; font-size:16px; background:#fff; color:var(--ink); }
+    .btn { border:0; background:var(--rose2); color:#fff; font-weight:600; padding:11px 18px; border-radius:10px; cursor:pointer; min-height:44px; }
+    .btn.ghost { background:var(--pink); color:var(--rose2); }
+    .btn:disabled { opacity:.55; cursor:default; }
+    .keyrow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .keyrow input { flex:1; min-width:240px; font-family:ui-monospace,monospace; font-size:14px; }
+    .note { font-size:13.5px; color:var(--muted); margin:8px 0 0; }
+    .note a { color:var(--rose2); }
+    .warn { background:#fff3cd; color:#5c4400; border-radius:10px; padding:10px 13px; font-size:14px; margin-top:12px; }
+    .results { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:18px; }
+    .res { background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; }
+    .res .media { position:relative; aspect-ratio:16/9; background:#1b1116; }
+    .res .media img, .res .media iframe { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border:0; }
+    .res .media .pv { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(transparent 55%,rgba(0,0,0,.55)); border:0; cursor:pointer; color:#fff; font-weight:700; font-size:15px; }
+    .res .media .pv span { background:rgba(176,48,106,.95); padding:10px 16px; border-radius:24px; }
+    .res .media .len { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.8); color:#fff; font-size:12px; padding:2px 6px; border-radius:5px; }
+    .res .body { padding:14px; display:grid; gap:10px; }
+    .res h3 { font-size:15px; margin:0; line-height:1.35; }
+    .res h3 a { color:var(--ink); text-decoration:none; }
+    .res .meta { font-size:13px; color:var(--muted); }
+    .why { font-size:13px; background:var(--bg); border-radius:9px; padding:8px 10px; }
+    .why b { color:var(--rose2); }
+    .range { display:grid; gap:4px; }
+    .range .rt { display:flex; justify-content:space-between; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+    .range input { width:100%; accent-color:var(--rose2); }
+    .send { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+    .send input, .send select { padding:9px 11px; border:1px solid var(--line); border-radius:9px; font-size:15px; background:#fff; color:var(--ink); }
+    .send input { grid-column:1 / -1; }
+    .sent { color:var(--green); font-weight:600; font-size:13.5px; }
+    .autocat { display:flex; flex-direction:column; font-size:11.5px; color:var(--muted); gap:2px; }
+    .autocat select { padding:6px 8px; font-size:13.5px; border-color:transparent; background:var(--bg); }
+    .cliplist { display:grid; gap:10px; }
+    .cl { display:grid; grid-template-columns:120px minmax(0,1fr) auto; gap:12px; align-items:center; padding:8px; border:1px solid var(--line); border-radius:12px; }
+    .cl img { width:120px; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#eee; }
+    .cl b { display:block; font-size:14px; }
+    .cl span { font-size:12.5px; color:var(--muted); }
+    .cl button { border:0; background:#fde8e8; color:#a1301c; padding:8px 12px; border-radius:9px; cursor:pointer; font-weight:600; }
+  </style>
+  <div id="clipsView">
+    <div class="card">
+      <h2>Find videos and make 1-minute clips</h2>
+      <p class="sub">Search YouTube, check the suggested minute, adjust it if needed, and send it to an app. Clips appear in that app within a few minutes — no new APK needed.</p>
+      <form class="sform" id="ysf">
+        <input id="yq" type="search" placeholder="e.g. blouse cutting, churidar stitching" aria-label="Search YouTube" autocomplete="off">
+        <select id="yApp" aria-label="Send clips to app"></select>
+        <select id="yLang" aria-label="Video language"></select>
+        <button class="btn" id="ysb">Search</button>
+      </form>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="yShort" style="width:18px;height:18px;accent-color:var(--rose2)"> Short videos only (under 4 minutes)</label>
+      <div id="ykeyBox"></div>
+      <div id="ymsg"></div>
+    </div>
+    <div class="results" id="yres"></div>
+    <div class="card">
+      <h2>Clips in <span id="clApp"></span></h2>
+      <p class="sub">What women see in this app's "1-minute videos" section, newest first.</p>
+      <div class="cliplist" id="clips"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ USER DRAWER ============ -->
+<style>
+  #drawer { position:fixed; inset:0; background:rgba(34,21,28,.45); display:none; justify-content:flex-end; z-index:20; }
+  #drawer.show { display:flex; }
+  #drawer .pane { background:#fff; width:min(520px,100%); height:100%; overflow:auto; padding:22px; box-shadow:-10px 0 40px rgba(0,0,0,.2); }
+  #drawer .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  #drawer h2 { margin:0; font-size:18px; overflow-wrap:anywhere; }
+  #drawer .x { border:0; background:var(--pink); color:var(--rose2); width:40px; height:40px; border-radius:10px; font-size:20px; cursor:pointer; flex:none; }
+  #drawer .facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0; }
+  #drawer .facts div { background:var(--bg); border-radius:10px; padding:10px; }
+  #drawer .facts b { display:block; font-size:20px; }
+  #drawer .facts span { font-size:12px; color:var(--muted); }
+  #drawer .day { font-size:12px; font-weight:700; color:var(--muted); margin:16px 0 4px; text-transform:none; }
+</style>
+<div id="drawer"><div class="pane" id="pane"></div></div>
+
+<script>
+{
+/* =================== SETTINGS =================== */
+const SUPABASE_URL = "https://mmjqvdtdezvxhcxjmbig.supabase.co";
+const SUPABASE_KEY = "sb_publishable_JlMvIrjenm_J7MY0oPjyjQ_gj2kmtr1";   // public key; reading still needs an admin sign-in
+
+// Add a line here for each new language APK (same id as in that APK's config.js)
+const APPS = {
+  "rama-kaithangu": { name: "രമ കൈത്താങ്ങ്", short: "Rama Kaithangu", lang: "ml" },
+  "pinkypower": { name: "पिंकी पॉवर", short: "PinkyPower", lang: "mr", shortVideos: true,
+    categories: { skin: "Skin care", hair: "Hair care", exercise: "Exercise", yoga: "Yoga & meditation", food: "Food",
+                  period: "Periods", sleep: "Sleep", mind: "Mind & mood", hygiene: "Hygiene", general: "General self-care" } }
+};
+const LANGS = { ml: "Malayalam", hi: "Hindi", ta: "Tamil", te: "Telugu", kn: "Kannada", mr: "Marathi", bn: "Bengali", gu: "Gujarati", en: "English" };
+const SERIES = {
+  machine: "Sewing machine basics", blouse: "Blouse cutting & stitching", kurti: "Kurti making", embroidery: "Hand embroidery",
+  mehndi: "Mehndi for beginners", parlour: "Beauty parlour course", baking: "Home baking", foodbiz: "Pickles & snacks business",
+  basics: "Spoken English basics", job: "English for jobs", phone: "Smartphone smart", computer: "Computer basics",
+  finance: "Managing money", business: "Start a home business", jewellery: "Jewellery making", candles: "Candle & soap making",
+  yoga: "Yoga for women", rangoli: "Rangoli designs", drawing: "Drawing basics"
+};
+const REFRESH_MS = 10000;
+
+/* =================== helpers =================== */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const short = id => String(id || "").slice(0, 8);
+const appName = a => (APPS[a] && APPS[a].short) || a || "Unknown app";
+const langName = l => LANGS[l] || l || "—";
+const seriesName = s => SERIES[s] || s || "";
+const catName = c => { for (const a in APPS) if (APPS[a].categories && APPS[a].categories[c]) return APPS[a].categories[c]; return c || ""; };
+const nf = new Intl.NumberFormat("en-IN");
+const IST = "Asia/Kolkata";
+const fmtTime = d => new Date(d).toLocaleTimeString("en-IN", { timeZone: IST, hour: "2-digit", minute: "2-digit" });
+const fmtDate = d => new Date(d).toLocaleDateString("en-IN", { timeZone: IST, day: "numeric", month: "short" });
+const fmtDateTime = d => fmtDate(d) + ", " + fmtTime(d);
+const istDay = d => new Date(d).toLocaleDateString("en-CA", { timeZone: IST });        // YYYY-MM-DD in India
+function ago(d) {
+  const s = Math.max(0, (Date.now() - new Date(d)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " d ago";
+}
+function dur(sec) {
+  sec = Math.round(sec || 0);
+  if (sec < 60) return sec + " s";
+  if (sec < 3600) return Math.round(sec / 60) + " min";
+  return (sec / 3600).toFixed(1) + " h";
+}
+function startDay() {                                  // first day of the selected period, India time
+  const n = +$("fRange").value, d = new Date(Date.now() - n * 86400000);
+  return istDay(d);
+}
+function startIso() { return new Date(startDay() + "T00:00:00+05:30").toISOString(); }
+
+/* What an event means, in words */
+function describe(e) {
+  const t = e.title ? "“" + esc(e.title) + "”" : "";
+  const course = e.series ? esc(seriesName(e.series)) : "";
+  switch (e.event) {
+    case "app_open": return ["open", "Opened", "Opened the app"];
+    case "tab_view": return ["open", "Tab", "Switched to the " + (e.category === "other" ? "Other information" : "Stitching") + " tab"];
+    case "series_open": return ["open", "Course", "Opened course " + (t || course)];
+    case "lesson_play": return ["play", "Play", "Playing lesson " + esc(e.lesson) + " of " + course + (t ? " — " + t : "")];
+    case "lesson_done": return ["done", "Done", "Completed lesson " + esc(e.lesson) + " of " + course + (t ? " — " + t : "")];
+    case "lesson_undone": return ["open", "Undo", "Unticked lesson " + esc(e.lesson) + " of " + course];
+    case "video_open": return ["video", "Video", "Watching YouTube video " + (t || esc(e.video))];
+    case "clip_open": return ["video", "Clip", "Watching 1-minute clip " + (t || esc(e.video))];
+    case "category_view": return ["open", "Category", "Browsing " + esc(catName(e.category))];
+    case "video_return": return ["open", "Back", "Came back after " + dur(e.seconds) + (t ? " from " + t : (e.series ? " from lesson " + esc(e.lesson) + " of " + course : ""))];
+    case "search": return ["search", "Search", "Searched " + t];
+    case "voice_search": return ["search", "Voice", "Searched by voice " + t];
+    case "series_save": return ["save", "Saved", "Saved course " + (t || course)];
+    case "series_unsave": return ["save", "Unsaved", "Removed saved course " + (t || course)];
+    case "series_add": return ["save", "Added", "Added own series " + t + (e.lesson ? " (" + esc(e.lesson) + " videos)" : "")];
+    case "series_delete": return ["save", "Deleted", "Deleted own series"];
+    default: return ["open", esc(e.event), esc(e.event)];
+  }
+}
+function nowText(u) { return describe({ event: u.last_event, series: u.last_series, lesson: u.last_lesson, title: u.last_title, seconds: u.last_seconds })[2]; }
+
+/* =================== auth =================== */
+let session = null;
+try { session = JSON.parse(localStorage.getItem("panel_session") || "null"); } catch (e) {}
+function saveSession(s) { session = s; try { s ? localStorage.setItem("panel_session", JSON.stringify(s)) : localStorage.removeItem("panel_session"); } catch (e) {} }
+
+async function authCall(grant, body) {
+  const r = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=" + grant, {
+    method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ("Sign-in failed (" + r.status + ")"));
+  return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || body.email || (session && session.email) };
+}
+async function token() {
+  if (!session) throw new Error("signed out");
+  if (Date.now() > session.expires_at - 60000) saveSession(await authCall("refresh_token", { refresh_token: session.refresh_token }));
+  return session.access_token;
+}
+
+/* =================== data =================== */
+class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
+async function apiWrite(method, path, body) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/" + path, { method,
+    headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + await token(), "Content-Type": "application/json", Prefer: "return=representation" },
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError((j && (j.message || j.hint)) || ("Request failed (" + r.status + ")"), r.status, j && j.code);
+  return j;
+}
+async function api(path, retry = true) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/" + path, { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + await token() } });
+  if (r.status === 401 && retry) { session.expires_at = 0; return api(path, false); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new ApiError((j && (j.message || j.hint)) || ("Request failed (" + r.status + ")"), r.status, j && j.code);
+  return j;
+}
+function filt() {
+  const a = $("fApp").value, l = $("fLang").value;
+  return (a ? "&app=eq." + encodeURIComponent(a) : "") + (l ? "&lang=eq." + encodeURIComponent(l) : "");
+}
+
+let users = [], lastEventId = 0, sortKey = "last_seen", sortDir = -1, liveOk = true;
+
+async function loadFast() {           // every 10 s: feed, right now, users, KPIs
+  const [feed, us] = await Promise.all([
+    api("events?select=*&order=created_at.desc&limit=150" + filt()),
+    api("panel_users?select=*&order=last_seen.desc&limit=5000" + filt())
+  ]);
+  users = us;
+  drawFeed(feed); drawNow(); drawUsers(); drawKpis();
+}
+let daily = [], newUsers = [];
+async function loadSlow() {           // every minute: charts and lists
+  const since = "&day=gte." + startDay() + filt();
+  const [d, nu, ls, ss, vs] = await Promise.all([
+    api("panel_daily?select=*" + since),
+    api("panel_new_users?select=*" + since),
+    api("panel_lessons_daily?select=*" + since),
+    api("panel_searches_daily?select=*" + since),
+    api("panel_videos_daily?select=*" + since)
+  ]);
+  daily = d; newUsers = nu;
+  drawDaily(); drawKpis();
+  drawBars("lessons", group(ls, x => x.series + "|" + x.lesson, x => ({ label: seriesName(x.series) + " · " + x.lesson + ". " + (x.title || ""), n: x.plays })), "No lessons played in this period");
+  drawBars("searches", group(ss, x => x.query, x => ({ label: x.query, n: x.times, extra: x.by_voice })), "No searches in this period", true);
+  drawBars("videos", group(vs, x => x.video, x => ({ label: x.title || x.video, n: x.opens })), "No YouTube cards opened in this period");
+}
+function group(rows, keyFn, map) {
+  const m = new Map();
+  rows.forEach(r => { const k = keyFn(r), v = map(r), o = m.get(k); if (o) { o.n += v.n; o.extra = (o.extra || 0) + (v.extra || 0); } else m.set(k, { ...v }); });
+  return [...m.values()].filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 8);
+}
+
+/* =================== drawing =================== */
+function drawKpis() {
+  const since = startDay(), now = Date.now();
+  const active5 = users.filter(u => now - new Date(u.last_seen) < 5 * 60000).length;
+  const active30 = users.filter(u => now - new Date(u.last_seen) < 30 * 60000).length;
+  const inRange = users.filter(u => istDay(u.last_seen) >= since).length;
+  const sum = k => daily.reduce((s, r) => s + (+r[k] || 0), 0);
+  const nNew = newUsers.reduce((s, r) => s + (+r.new_users || 0), 0);
+  const searches = sum("typed_searches") + sum("voice_searches");
+  const period = $("fRange").selectedOptions[0].textContent.toLowerCase();
+  const k = [
+    ["now", active5, "active now (5 min)"],
+    ["", active30, "active in last 30 min"],
+    ["", inRange, "users " + period],
+    ["", nNew, "new users " + period],
+    ["", sum("lessons_played"), "lessons played"],
+    ["", sum("lessons_done"), "lessons completed"],
+    ["", searches, "searches" + (searches ? " (" + Math.round(100 * sum("voice_searches") / searches) + "% voice)" : "")],
+    ["", dur(sum("seconds_away")), "time in YouTube (est.)"]
+  ];
+  $("kpis").innerHTML = k.map(([c, v, l]) => `<div class="kpi ${c}"><b>${typeof v === "number" ? nf.format(v) : esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+}
+
+function drawNow() {
+  const now = Date.now();
+  const list = users.filter(u => now - new Date(u.last_seen) < 30 * 60000).slice(0, 40);
+  $("now").innerHTML = list.length ? list.map(u => {
+    const on = now - new Date(u.last_seen) < 5 * 60000;
+    return `<div class="nowu" data-dev="${esc(u.device_id)}"><span class="dot ${on ? "on" : ""}"></span>
+      <div><div class="who">User ${esc(short(u.device_id))}<span class="tag">${esc(appName(u.app))} · ${esc(langName(u.lang))}</span></div>
+      <div class="what">${nowText(u)}</div></div><div class="ago">${ago(u.last_seen)}</div></div>`;
+  }).join("") : `<div class="empty">Nobody has used the app in the last 30 minutes.</div>`;
+}
+
+function drawFeed(rows) {
+  const maxId = rows.reduce((m, r) => Math.max(m, +r.id || 0), 0);
+  $("feed").innerHTML = rows.length ? rows.map(e => {
+    const [k, label, text] = describe(e);
+    const fresh = lastEventId && +e.id > lastEventId;
+    return `<div class="ev ${fresh ? "new" : ""}"><div class="t">${fmtTime(e.created_at)}<br>${fmtDate(e.created_at)}</div>
+      <div class="d"><span class="kind k-${k}">${label}</span><span class="u" data-dev="${esc(e.device_id)}">User ${esc(short(e.device_id))}</span>
+      <span class="tag">${esc(appName(e.app))}</span><br>${text}</div></div>`;
+  }).join("") : `<div class="empty">No activity yet. Open the app on a phone and it will appear here.</div>`;
+  lastEventId = Math.max(lastEventId, maxId);
+}
+
+function drawDaily() {
+  const n = +$("fRange").value + 1, days = [];
+  for (let i = n - 1; i >= 0; i--) days.push(istDay(new Date(Date.now() - i * 86400000)));
+  // users per day across selected apps (an app's users can't overlap with another app's phones in practice)
+  const per = {}; daily.forEach(r => { per[r.day] = (per[r.day] || 0) + (+r.users || 0); });
+  const shown = days.slice(-31), max = Math.max(1, ...shown.map(d => per[d] || 0));
+  const every = shown.length > 14 ? Math.ceil(shown.length / 10) : 1;
+  $("daily").innerHTML = shown.map((d, i) => `<div class="c" title="${esc(fmtDate(d + "T12:00:00+05:30"))}: ${per[d] || 0} users">
+      <b>${per[d] ? per[d] : ""}</b><i style="height:${Math.round(100 * (per[d] || 0) / max)}%"></i>
+      <span>${i % every === 0 || i === shown.length - 1 ? esc(fmtDate(d + "T12:00:00+05:30")) : "&nbsp;"}</span></div>`).join("");
+  $("dailySub").textContent = "Different phones using the app each day" + (n > 31 ? " (last 31 days shown)" : "");
+}
+
+function drawBars(id, rows, emptyMsg, voice) {
+  const max = Math.max(1, ...rows.map(r => r.n));
+  $(id).innerHTML = rows.length ? rows.map(r => `<div class="brow"><div><div class="lab" title="${esc(r.label)}">${esc(r.label)}</div>
+      <div class="track"><div class="fill" style="width:${Math.round(100 * r.n / max)}%"></div></div></div>
+      <div class="n">${nf.format(r.n)}${voice && r.extra ? `<div style="font-size:11px;color:var(--muted);font-weight:500">${r.extra} voice</div>` : ""}</div></div>`).join("")
+    : `<div class="empty">${esc(emptyMsg)}</div>`;
+}
+
+const COLS = [
+  ["device_id", "User", u => "User " + esc(short(u.device_id))],
+  ["app", "App", u => esc(appName(u.app)) + " · " + esc(langName(u.lang))],
+  ["last_seen", "Last active", u => esc(ago(u.last_seen))],
+  ["last_event", "Last activity", u => nowText(u)],
+  ["lessons_played", "Played", u => nf.format(u.lessons_played), 1],
+  ["lessons_done", "Completed", u => nf.format(u.lessons_done), 1],
+  ["searches", "Searches", u => nf.format(u.searches), 1],
+  ["seconds_away", "In YouTube", u => dur(u.seconds_away), 1],
+  ["first_seen", "First seen", u => esc(fmtDate(u.first_seen))]
+];
+function drawUsers() {
+  const q = $("uq").value.trim().toLowerCase();
+  let rows = users.filter(u => !q || (u.device_id + " " + nowText(u) + " " + appName(u.app)).toLowerCase().includes(q));
+  rows = rows.slice().sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    return (x > y ? 1 : x < y ? -1 : 0) * sortDir;
+  });
+  $("usersSub").textContent = nf.format(users.length) + " phones in total" + (q ? " · " + rows.length + " match" : "");
+  $("users").tHead.innerHTML = "<tr>" + COLS.map(([k, l, , num]) => `<th data-k="${k}" class="${num ? "num" : ""}">${esc(l)}${sortKey === k ? (sortDir < 0 ? " ↓" : " ↑") : ""}</th>`).join("") + "</tr>";
+  $("users").tBodies[0].innerHTML = rows.slice(0, 300).map(u => `<tr data-dev="${esc(u.device_id)}">` +
+    COLS.map(([k, l, f, num]) => `<td data-l="${esc(l)}" class="${num ? "num" : ""}">${f(u)}</td>`).join("") + "</tr>").join("")
+    || `<tr><td colspan="${COLS.length}" class="empty">No users yet.</td></tr>`;
+}
+
+async function openUser(dev) {
+  const u = users.find(x => x.device_id === dev) || { device_id: dev };
+  $("pane").innerHTML = `<div class="top"><h2>User ${esc(short(dev))}</h2><button class="x" id="dx" aria-label="Close">×</button></div>
+    <div class="sub" style="color:var(--muted);font-size:12.5px;margin-top:4px">${esc(dev)}</div>
+    <div class="sub" style="font-size:13.5px;margin-top:6px">${esc(appName(u.app))} · ${esc(langName(u.lang))} · first seen ${u.first_seen ? esc(fmtDateTime(u.first_seen)) : "—"}</div>
+    <div class="facts"><div><b>${nf.format(u.lessons_played || 0)}</b><span>lessons played</span></div>
+      <div><b>${nf.format(u.lessons_done || 0)}</b><span>completed</span></div><div><b>${dur(u.seconds_away)}</b><span>in YouTube</span></div></div>
+    <div id="tl" class="empty">Loading history…</div>`;
+  $("drawer").classList.add("show");
+  $("dx").onclick = () => $("drawer").classList.remove("show");
+  try {
+    const ev = await api("events?select=*&order=created_at.desc&limit=500&device_id=eq." + encodeURIComponent(dev));
+    let lastDay = "";
+    $("tl").className = "";
+    $("tl").innerHTML = ev.map(e => {
+      const d = istDay(e.created_at), [k, label, text] = describe(e);
+      const head = d !== lastDay ? `<div class="day">${esc(fmtDate(e.created_at))}</div>` : "";
+      lastDay = d;
+      return head + `<div class="ev"><div class="t">${fmtTime(e.created_at)}</div><div class="d"><span class="kind k-${k}">${label}</span>${text}</div></div>`;
+    }).join("") || "No activity.";
+  } catch (err) { $("tl").textContent = "Couldn't load history: " + err.message; }
+}
+
+/* =================== problems shown in plain words =================== */
+function banner(err) {
+  if (!err) { $("banner").innerHTML = ""; return; }
+  const m = String(err.message || ""), code = err.code || "";
+  let msg;
+  if (code === "not_admin") msg = esc(m);
+  else if (code === "42501" || /permission denied/i.test(m))
+    msg = "Supabase refused to let the panel read the data (a permission is missing). Run <code>panel_fix_access.sql</code> in Supabase → SQL Editor, then reload.";
+  else if (code === "PGRST205" || code === "42P01" || /schema cache|does not exist/i.test(m))
+    msg = "Supabase can't find the panel's views yet. Run <code>panel_fix_access.sql</code> in Supabase → SQL Editor (it refreshes Supabase's list of tables), then reload. If it still appears, run <code>panel_setup.sql</code> again.";
+  else if (code === "42703") msg = "The <code>app</code> and <code>lang</code> columns are missing. Run <code>panel_setup.sql</code> in Supabase → SQL Editor.";
+  else if (err.status === 0 || err.name === "TypeError") msg = "Can't reach Supabase. Check your internet connection.";
+  else msg = "Something went wrong while loading the data.";
+  const detail = code !== "not_admin" && m ? `<div style="font-size:12.5px;opacity:.8;margin-top:6px">Details for support: ${esc(code ? code + " — " : "")}${esc(m)}</div>` : "";
+  $("banner").innerHTML = `<div class="err-banner">${msg}${detail}</div>`;
+}
+async function checkAdmin() {
+  const me = await api("panel_admins?select=email");
+  if (!me.length) throw new ApiError(`Signed in as ${session.email}, but this email isn't a panel admin, so no data is visible. In Supabase → SQL Editor run: insert into panel_admins (email) values ('${session.email}');`, 403, "not_admin");
+}
+
+/* =================== filters & refresh =================== */
+function fillFilters() {
+  const apps = [...new Set(users.map(u => u.app).concat(Object.keys(APPS)).filter(Boolean))];
+  const langs = [...new Set(users.map(u => u.lang).filter(Boolean))];
+  const keep = (sel, opts, all) => {
+    const v = sel.value;
+    sel.innerHTML = `<option value="">${all}</option>` + opts.map(([val, lab]) => `<option value="${esc(val)}">${esc(lab)}</option>`).join("");
+    sel.value = opts.some(o => o[0] === v) ? v : "";
+  };
+  keep($("fApp"), apps.map(a => [a, appName(a)]), "All apps");
+  keep($("fLang"), langs.map(l => [l, langName(l)]), "All languages");
+}
+let fastT, slowT, lastOk = 0;
+async function refresh(slow) {
+  try {
+    await loadFast();
+    if (slow) await loadSlow();
+    lastOk = Date.now(); liveOk = true; banner(null);
+  } catch (err) {
+    if (err.message === "signed out") return showLogin();
+    liveOk = false; banner(err);
+  }
+  drawLive();
+}
+function drawLive() {
+  $("live").classList.toggle("off", !liveOk);
+  $("liveTxt").textContent = liveOk ? "Live · updated " + (lastOk ? ago(lastOk).replace("just now", "now") : "…") : "Not updating";
+}
+function startLoops() {
+  clearInterval(fastT); clearInterval(slowT);
+  fastT = setInterval(() => refresh(false), REFRESH_MS);
+  slowT = setInterval(() => refresh(true), 60000);
+  setInterval(() => { drawLive(); drawNow(); }, 15000);
+}
+
+async function showPanel() {
+  $("login").hidden = true; $("panel").hidden = false;
+  $("hlogo").src = document.querySelector("#login .logo").src;
+  try {
+    await checkAdmin();
+    await loadFast(); fillFilters(); await loadSlow();
+    lastOk = Date.now(); liveOk = true; banner(null);
+  } catch (err) {
+    if (err.message === "signed out") return showLogin();
+    liveOk = false; banner(err);
+  }
+  drawLive(); startLoops();
+  if (location.hash === "#clips") setView("clips");
+}
+function showLogin(msg) {
+  clearInterval(fastT); clearInterval(slowT);
+  $("panel").hidden = true; $("login").hidden = false; $("lerr").textContent = msg || "";
+}
+
+/* =================== events =================== */
+$("lf").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("lb").disabled = true; $("lb").textContent = "Signing in…"; $("lerr").textContent = "";
+  try {
+    saveSession(await authCall("password", { email: $("em").value.trim(), password: $("pw").value }));
+    $("pw").value = "";
+    showPanel();
+  } catch (err) {
+    $("lerr").textContent = /invalid/i.test(err.message) ? "Wrong email or password." : (err.name === "TypeError" ? "Can't reach Supabase. Check your internet connection." : err.message);
+  }
+  $("lb").disabled = false; $("lb").textContent = "Sign in";
+});
+$("out").onclick = () => { saveSession(null); showLogin("Signed out."); };
+["fApp", "fLang", "fRange"].forEach(id => $(id).addEventListener("change", () => { lastEventId = 0; refresh(true); }));
+$("uq").addEventListener("input", drawUsers);
+$("users").addEventListener("click", e => {
+  const th = e.target.closest("th");
+  if (th) { const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : -1; sortKey = k; return drawUsers(); }
+  const tr = e.target.closest("tr[data-dev]"); if (tr) openUser(tr.dataset.dev);
+});
+document.addEventListener("click", e => {
+  const d = e.target.closest(".nowu[data-dev], .u[data-dev]"); if (d) openUser(d.dataset.dev);
+  if (e.target === $("drawer")) $("drawer").classList.remove("show");
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("drawer").classList.remove("show"); });
+
+/* =================== VIDEO CLIPS TOOL =================== */
+const YT = "https://www.googleapis.com/youtube/v3/";
+const CLIP_LEN = 60;
+const INTRO_WORDS = /intro|ആമുഖം|परिचय|subscribe|outro|thank|നന്ദി|धन्यवाद|disclaimer|sponsor|welcome|സ്വാഗതം|end screen/i;
+let ytKey = ""; try { ytKey = localStorage.getItem("panel_yt_key") || ""; } catch (e) {}
+let found = [];            // search results with chosen minute
+
+const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+function isoDur(iso) { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || "") || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); }
+function chapters(desc) {
+  const out = [];
+  String(desc || "").split(/\n/).forEach(line => {
+    const m = /(?:^|\s|\()((?:\d{1,2}:)?\d{1,2}:\d{2})\)?\s*[-–—:|.)\]]*\s*(.*)$/.exec(line.trim());
+    if (!m) return;
+    const p = m[1].split(":").map(Number), t = p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
+    const title = (m[2] || line.replace(m[1], "")).trim();
+    out.push({ t, title });
+  });
+  const uniq = out.filter((c, i) => out.findIndex(d => d.t === c.t) === i).sort((a, b) => a.t - b.t);
+  return uniq.length >= 2 ? uniq : [];
+}
+const CAT_HINTS = {
+  period: ["period", "menstru", "cramp", "=pms", "pcos", "pcod", "=pad", "=pads", "sanitary", "menstrual cup", "menopause", "white discharge",
+           "पाळी", "मासिक", "पोटदुखी", "पॅड", "पीरियड", "माहवारी", "मासिक धर्म", "रजोनिवृत्ती"],
+  skin: ["skin", "face", "facial", "glow", "pimple", "acne", "=tan", "dark spot", "wrinkle", "=lip", "=lips", "sunscreen", "moistur", "face pack",
+         "त्वचा", "त्वचे", "चेहरा", "चेहऱ्या", "चेहरे", "मुरुम", "पिंपल", "डाग", "ओठ", "मुँहासे", "दाग", "निखार"],
+  hair: ["hair", "dandruff", "hairfall", "scalp", "oiling", "shampoo", "split end", "braid",
+         "केस", "कोंडा", "टाळू", "=बाल", "बालों", "रूसी", "डैंड्रफ", "चोटी"],
+  sleep: ["sleep", "insomnia", "night routine", "bedtime", "=nap", "झोप", "निद्रा", "नींद", "अनिद्रा"],
+  hygiene: ["hygiene", "clean", "hand wash", "handwash", "wash hands", "bath", "=oral", "teeth", "intimate", "infection",
+            "स्वच्छता", "स्वच्छ", "अंघोळ", "हात धु", "धुण्याची", "दात", "सफाई"],
+  yoga: ["yoga", "meditat", "breath", "pranayam", "asana", "mindful", "surya namaskar",
+         "=योग", "योगा", "योगासन", "ध्यान", "श्वास", "प्राणायाम", "आसन", "सूर्यनमस्कार", "मेडिटेशन"],
+  exercise: ["exercise", "workout", "fitness", "walking", "cardio", "strength", "stretch", "belly fat", "weight loss", "squat", "plank", "zumba",
+             "व्यायाम", "कसरत", "चालणे", "वजन", "पोटाची चरबी", "एक्सरसाइज", "वर्कआउट"],
+  mind: ["stress", "anxiety", "mental", "mood", "calm", "depress", "confidence", "self love", "happiness", "motivation", "overthinking",
+         "ताण", "चिंता", "=मन", "मनाचे", "आत्मविश्वास", "आनंद", "तणाव", "मानसिक", "प्रेरणा"],
+  food: ["food", "diet", "nutrition", "recipe", "healthy eating", "breakfast", "protein", "=iron", "calcium", "drink", "salad", "fruit", "anemia", "anaemia",
+         "आहार", "जेवण", "नाश्ता", "पाणी", "पौष्टिक", "रेसिपी", "खाना", "भोजन", "पोषण"]
+};
+function guessCat(query, title, tags, description) {
+  const parts = [[String(title || ""), 3], [(tags || []).join(" "), 2], [String(query || ""), 2], [String(description || "").slice(0, 600), 1]];
+  let best = "", bestScore = 0;
+  for (const k in CAT_HINTS) {
+    let score = 0;
+    for (const [text, weight] of parts) {
+      const t = text.toLowerCase(), tokens = t.split(/[^\p{L}\p{M}\p{N}]+/u);
+      for (const w of CAT_HINTS[k]) if (w[0] === "=" ? tokens.includes(w.slice(1)) : t.includes(w)) score += weight;
+    }
+    if (score > bestScore) { best = k; bestScore = score; }
+  }
+  return best || "general";
+}
+const appCats = () => (APPS[$("yApp").value] || {}).categories;
+
+/* Best guess for the most useful minute */
+function bestMinute(v, q) {
+  const d = v.duration;
+  if (d && d <= CLIP_LEN + 10) return { start: 0, end: d, why: "Video is about a minute long — <b>whole video</b>" };
+  const latest = Math.max(0, d - CLIP_LEN);
+  const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 1);
+  const ch = chapters(v.description).filter(c => c.t < d - 15);
+  if (ch.length) {
+    let best = null, bestScore = 0;
+    ch.forEach(c => { const tl = c.title.toLowerCase(); const sc = words.filter(w => tl.includes(w)).length; if (sc > bestScore && !INTRO_WORDS.test(c.title)) { best = c; bestScore = sc; } });
+    if (best) { const s = Math.min(best.t, latest); return { start: s, end: Math.min(d, s + CLIP_LEN), why: `Chapter <b>“${esc(best.title)}”</b> matches your search` }; }
+    const first = ch.find(c => c.t > 0 && !INTRO_WORDS.test(c.title));
+    if (first) { const s = Math.min(first.t, latest); return { start: s, end: Math.min(d, s + CLIP_LEN), why: `Skips the intro — starts at chapter <b>“${esc(first.title)}”</b>` }; }
+  }
+  const s = Math.min(latest, Math.max(Math.round(d * 0.25), Math.min(30, latest)));
+  return { start: s, end: Math.min(d, s + CLIP_LEN), why: "No chapters in this video — <b>skips the first quarter</b> (usually the intro)" };
+}
+
+function ytError(j, status) {
+  const r = j && j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+  if (r === "quotaExceeded" || r === "dailyLimitExceeded") return "Today's free YouTube search limit is used up (about 100 searches a day). It resets at 1:30 pm India time.";
+  if (r === "keyInvalid" || (status === 400 && /API key/i.test(JSON.stringify(j)))) return "This YouTube API key isn't valid. Check it and save it again.";
+  if (r === "accessNotConfigured" || /has not been used|disabled/i.test(JSON.stringify(j))) return "The key works, but “YouTube Data API v3” isn't switched on for it in Google Cloud. Enable it, then search again.";
+  if (r === "ipRefererBlocked" || r === "forbidden") return "This key is restricted and blocked this page. In Google Cloud, set the key's “Application restrictions” to None (keep the API restriction).";
+  return (j && j.error && j.error.message) || ("YouTube search failed (" + status + ")");
+}
+async function ytGet(path) {
+  let r;
+  try { r = await fetch(YT + path + "&key=" + encodeURIComponent(ytKey)); }
+  catch (e) { throw new Error("Can't reach YouTube. Check your internet connection."); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(ytError(j, r.status));
+  return j;
+}
+
+function drawKeyBox(open) {
+  if (ytKey && !open) {
+    $("ykeyBox").innerHTML = `<p class="note">Using your saved YouTube API key ••••${esc(ytKey.slice(-4))} · <a href="#" id="ykChange">change</a></p>`;
+    $("ykChange").onclick = e => { e.preventDefault(); drawKeyBox(true); };
+    return;
+  }
+  $("ykeyBox").innerHTML = `<div class="warn" style="background:var(--bg);color:var(--ink)">
+    <b>One-time step: add a YouTube API key.</b> It's free. In <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>,
+    create a project, enable <b>YouTube Data API v3</b>, then go to <b>Credentials → Create credentials → API key</b>, and restrict the key to that API.
+    <div class="keyrow" style="margin-top:10px"><input id="ykIn" placeholder="Paste the API key (starts with AIza…)" value="${esc(ytKey)}" autocomplete="off" spellcheck="false">
+    <button class="btn" type="button" id="ykSave">Save key</button></div>
+    <p class="note">Kept only in this browser. About 100 searches a day are free.</p></div>`;
+  $("ykSave").onclick = () => {
+    ytKey = $("ykIn").value.trim();
+    try { ytKey ? localStorage.setItem("panel_yt_key", ytKey) : localStorage.removeItem("panel_yt_key"); } catch (e) {}
+    drawKeyBox(false);
+  };
+}
+
+function fillClipSelects() {
+  const apps = Object.keys(APPS);
+  const cur = $("yApp").value || apps[0];
+  $("yApp").innerHTML = apps.map(a => `<option value="${esc(a)}">For: ${esc(appName(a))}</option>`).join("");
+  $("yApp").value = cur;
+  const appLang = (APPS[$("yApp").value] || {}).lang || "";
+  $("yLang").innerHTML = Object.entries(LANGS).map(([k, l]) => `<option value="${k}">${esc(l)} videos</option>`).join("") + `<option value="">Any language</option>`;
+  $("yLang").value = appLang;
+  $("yShort").checked = !!(APPS[$("yApp").value] || {}).shortVideos;
+  $("clApp").textContent = appName($("yApp").value);
+}
+
+function previewSrc(v) {
+  return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(v.id) + "?start=" + v.start + "&end=" + v.end + "&autoplay=1&rel=0&modestbranding=1&playsinline=1";
+}
+const canEmbed = location.protocol !== "file:";
+
+function drawResults() {
+  const tab = $("yApp").value;
+  $("yres").innerHTML = found.map((v, i) => `<article class="res" data-i="${i}">
+    <div class="media">${v.playing && canEmbed
+      ? `<iframe src="${esc(previewSrc(v))}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="${esc(v.title)}"></iframe>`
+      : `<img src="${esc(v.thumb)}" alt="" onerror="this.remove()"><button class="pv" type="button" data-act="play"><span>▶ Preview ${mmss(v.start)}–${mmss(v.end)}</span></button>`}
+      ${v.playing && canEmbed ? "" : `<span class="len">${mmss(v.duration)}</span>`}</div>
+    <div class="body">
+      <h3><a href="https://www.youtube.com/watch?v=${esc(encodeURIComponent(v.id))}" target="_blank" rel="noopener">${esc(v.title)}</a></h3>
+      <div class="meta">${esc(v.channel)} · ${v.views != null ? nf.format(v.views) + " views · " : ""}${mmss(v.duration)} long</div>
+      <div class="why">${v.why}</div>
+      <div class="range"><div class="rt"><span>Clip: ${mmss(v.start)} – ${mmss(v.end)}</span><span>${Math.round(v.end - v.start)} s</span></div>
+        <input type="range" min="0" max="${Math.max(0, v.duration - Math.min(CLIP_LEN, v.duration))}" value="${v.start}" step="1" data-act="move" aria-label="Clip start"></div>
+      ${v.sent ? `<div class="sent">Sent to ${esc(appName(v.sentTo))} ✓</div>` : `<div class="send">
+        <input value="${esc(v.appTitle)}" data-act="title" aria-label="Title shown in the app" placeholder="Title shown in the app">
+        ${appCats() ? `<label class="autocat">Category (auto)<select data-act="cat" aria-label="Category in the app">${Object.entries(appCats()).map(([k, l]) => `<option value="${k}"${v.category === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`
+          : `<select data-act="tab" aria-label="Tab in the app"><option value="stitch"${v.tab === "stitch" ? " selected" : ""}>Stitching tab</option><option value="other"${v.tab === "other" ? " selected" : ""}>Other information tab</option></select>`}
+        <button class="btn" type="button" data-act="send">Send to app</button></div>`}
+    </div></article>`).join("");
+}
+
+async function runYtSearch(e) {
+  e && e.preventDefault();
+  const q = $("yq").value.trim();
+  if (!ytKey) { drawKeyBox(true); $("ymsg").innerHTML = `<div class="warn">Add a YouTube API key first.</div>`; return; }
+  if (!q) { $("ymsg").innerHTML = `<div class="warn">Type what to search for.</div>`; return; }
+  $("ysb").disabled = true; $("ysb").textContent = "Searching…"; $("ymsg").innerHTML = "";
+  try {
+    const lang = $("yLang").value;
+    const s = await ytGet("search?part=snippet&type=video&maxResults=10&videoEmbeddable=true&safeSearch=moderate&q=" + encodeURIComponent(q) +
+      (lang ? "&relevanceLanguage=" + encodeURIComponent(lang) + "&regionCode=IN" : "") +
+      ($("yShort").checked ? "&videoDuration=short" : ""));
+    const ids = (s.items || []).map(x => x.id && x.id.videoId).filter(Boolean);
+    if (!ids.length) { found = []; drawResults(); $("ymsg").innerHTML = `<div class="warn">No videos found. Try other words.</div>`; return; }
+    const d = await ytGet("videos?part=snippet,contentDetails,statistics&id=" + ids.join(","));
+    const byId = {}; (d.items || []).forEach(x => byId[x.id] = x);
+    const defTab = /stitch|blouse|kurti|churidar|saree|sew|tailor|embroider|തയ്യൽ|ബ്ലൗസ്|കുർത്തി|चूड़ीदार|सिलाई/i.test(q) ? "stitch" : "other";
+    found = ids.map(id => byId[id]).filter(Boolean).map(x => {
+      const v = { id: x.id, title: x.snippet.title, channel: x.snippet.channelTitle, description: x.snippet.description,
+        duration: isoDur(x.contentDetails.duration), views: x.statistics && x.statistics.viewCount != null ? +x.statistics.viewCount : null,
+        thumb: (x.snippet.thumbnails && (x.snippet.thumbnails.high || x.snippet.thumbnails.medium || x.snippet.thumbnails.default) || {}).url || "",
+        tab: defTab, category: guessCat(q, x.snippet.title, x.snippet.tags, x.snippet.description), appTitle: x.snippet.title.slice(0, 90) };
+      Object.assign(v, bestMinute(v, q));
+      return v;
+    }).filter(v => v.duration > 0);
+    drawResults();
+    if (!canEmbed) $("ymsg").innerHTML = `<p class="note">Previews open on YouTube at the clip's start because this panel was opened as a file. To play the exact minute inside the panel, open the panel from a web address (see the setup notes).</p>`;
+  } catch (err) {
+    $("ymsg").innerHTML = `<div class="warn">${esc(err.message)}</div>`;
+  } finally { $("ysb").disabled = false; $("ysb").textContent = "Search"; }
+}
+
+let moveT;
+$("yres").addEventListener("input", e => {
+  const card = e.target.closest(".res"); if (!card) return;
+  const v = found[+card.dataset.i], act = e.target.dataset.act;
+  if (act === "title") { v.appTitle = e.target.value; return; }
+  if (act === "move") {
+    v.start = +e.target.value; v.end = Math.min(v.duration, v.start + CLIP_LEN);
+    v.why = "Start <b>set by you</b>";
+    card.querySelector(".rt").firstElementChild.textContent = "Clip: " + mmss(v.start) + " – " + mmss(v.end);
+    card.querySelector(".rt").lastElementChild.textContent = Math.round(v.end - v.start) + " s";
+    card.querySelector(".why").innerHTML = v.why;
+    const pv = card.querySelector(".pv span"); if (pv) pv.textContent = "▶ Preview " + mmss(v.start) + "–" + mmss(v.end);
+    clearTimeout(moveT);
+    if (v.playing) moveT = setTimeout(() => { const f = card.querySelector("iframe"); if (f) f.src = previewSrc(v); }, 500);
+  }
+});
+$("yres").addEventListener("change", e => {
+  const card = e.target.closest(".res"); if (!card) return;
+  if (e.target.dataset.act === "tab") found[+card.dataset.i].tab = e.target.value;
+  if (e.target.dataset.act === "cat") found[+card.dataset.i].category = e.target.value;
+});
+$("yres").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const card = b.closest(".res"), v = found[+card.dataset.i];
+  if (b.dataset.act === "play") {
+    if (!canEmbed) { window.open("https://www.youtube.com/watch?v=" + encodeURIComponent(v.id) + "&t=" + v.start + "s", "_blank", "noopener"); return; }
+    found.forEach(x => x.playing = false); v.playing = true; drawResults(); return;
+  }
+  if (b.dataset.act === "send") {
+    const title = (v.appTitle || "").trim();
+    if (!title) { card.querySelector("[data-act=title]").focus(); return; }
+    if (appCats() && !appCats()[v.category]) v.category = "general";
+    b.disabled = true; b.textContent = "Sending…";
+    try {
+      await apiWrite("POST", "clips", { app: $("yApp").value, tab: appCats() ? "other" : v.tab, ...(appCats() ? { category: v.category } : {}), video_id: v.id, title, channel: v.channel,
+        start_s: Math.round(v.start), end_s: Math.round(v.end), query: $("yq").value.trim() });
+      v.sent = true; v.sentTo = $("yApp").value; v.playing = false;
+      drawResults(); loadClips();
+    } catch (err) {
+      b.disabled = false; b.textContent = "Send to app";
+      alertBox(/category/i.test(err.message) ? "Clips don't have categories yet. Run pinkypower_setup.sql in Supabase → SQL Editor."
+        : /clips|schema cache|does not exist/i.test(err.message) ? "The clips table isn't set up yet. Run clips_setup.sql in Supabase → SQL Editor." : err.message);
+    }
+  }
+});
+function alertBox(msg) { $("ymsg").innerHTML = `<div class="warn">${esc(msg)}</div>`; $("ymsg").scrollIntoView({ behavior: "smooth", block: "center" }); }
+
+async function loadClips() {
+  const app = $("yApp").value;
+  $("clApp").textContent = appName(app);
+  try {
+    const rows = await api("clips?select=*&active=eq.true&order=created_at.desc&app=eq." + encodeURIComponent(app));
+    $("clips").innerHTML = rows.length ? rows.map(c => `<div class="cl">
+        <img src="https://i.ytimg.com/vi/${esc(encodeURIComponent(c.video_id))}/mqdefault.jpg" alt="" onerror="this.style.visibility='hidden'">
+        <div><b>${esc(c.title)}</b><span>${appCats() ? esc(catName(c.category) || "No category") : (c.tab === "other" ? "Other information tab" : "Stitching tab")} · ${mmss(c.start_s)}–${mmss(c.end_s)} · ${esc(c.channel || "")} · added ${esc(fmtDate(c.created_at))}</span></div>
+        <button type="button" data-del="${esc(c.id)}">Remove</button></div>`).join("")
+      : `<div class="empty">No clips yet. Search above and press “Send to app”.</div>`;
+  } catch (err) {
+    $("clips").innerHTML = `<div class="warn">${/clips|schema cache|does not exist/i.test(err.message) ? "The clips table isn't set up yet. Run <code>clips_setup.sql</code> in Supabase → SQL Editor." : esc(err.message)}</div>`;
+  }
+}
+$("clips").addEventListener("click", async e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Tap again to remove"; return; }
+  b.disabled = true;
+  try { await apiWrite("DELETE", "clips?id=eq." + encodeURIComponent(b.dataset.del)); loadClips(); }
+  catch (err) { b.disabled = false; b.textContent = "Remove"; alertBox(err.message); }
+});
+$("ysf").addEventListener("submit", runYtSearch);
+$("yApp").addEventListener("change", () => { const a = APPS[$("yApp").value] || {}; if (a.lang) $("yLang").value = a.lang; $("yShort").checked = !!a.shortVideos; found.forEach(v => v.sent = false); loadClips(); drawResults(); });
+
+/* view switch: Activity / Video clips */
+function setView(v) {
+  document.body.classList.toggle("v-clips", v === "clips");
+  document.querySelectorAll(".views button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $("viewTitle").textContent = v === "clips" ? "Video clips" : "Activity panel";
+  if (v === "clips") { fillClipSelects(); drawKeyBox(false); loadClips(); }
+  try { history.replaceState(null, "", v === "clips" ? "#clips" : location.pathname + location.search); } catch (e) {}
+}
+document.querySelectorAll(".views button").forEach(b => b.onclick = () => setView(b.dataset.view));
+
+session ? showPanel() : showLogin();
+}
+</script>
+</body>
+</html>
