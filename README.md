@@ -12,4 +12,5 @@ Data is only visible to panel admins (see `panel_admins` in Supabase); this page
 1. `sql/panel_setup.sql`
 2. `sql/clips_setup.sql`
 3. `sql/pinkypower_setup.sql`
-4. `sql/panel_fix_access.sql` (if the panel reports a permission problem)
+4. `sql/panel_settings.sql` (shares the YouTube API key with every computer you sign in on)
+5. `sql/panel_fix_access.sql` (if the panel reports a permission problem)

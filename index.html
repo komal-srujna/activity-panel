@@ -350,9 +350,9 @@ async function token() {
 
 /* =================== data =================== */
 class ApiError extends Error { constructor(msg, status, code) { super(msg); this.status = status; this.code = code; } }
-async function apiWrite(method, path, body) {
+async function apiWrite(method, path, body, prefer) {
   const r = await fetch(SUPABASE_URL + "/rest/v1/" + path, { method,
-    headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + await token(), "Content-Type": "application/json", Prefer: "return=representation" },
+    headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + await token(), "Content-Type": "application/json", Prefer: "return=representation" + (prefer ? "," + prefer : "") },
     body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new ApiError((j && (j.message || j.hint)) || ("Request failed (" + r.status + ")"), r.status, j && j.code);
@@ -605,7 +605,7 @@ $("lf").addEventListener("submit", async e => {
   }
   $("lb").disabled = false; $("lb").textContent = "Sign in";
 });
-$("out").onclick = () => { saveSession(null); showLogin("Signed out."); };
+$("out").onclick = () => { saveSession(null); ytKey = ""; keyShared = null; try { localStorage.removeItem("panel_yt_key"); } catch (e) {} showLogin("Signed out."); };
 ["fApp", "fLang", "fRange"].forEach(id => $(id).addEventListener("change", () => { lastEventId = 0; refresh(true); }));
 $("uq").addEventListener("input", drawUsers);
 $("users").addEventListener("click", e => {
@@ -710,9 +710,34 @@ async function ytGet(path) {
   return j;
 }
 
+/* The YouTube key is kept in Supabase (panel_settings, admins only) so every computer gets it.
+   A copy stays in this browser so the panel also works if that table isn't set up yet. */
+let keyShared = null;          // true: stored in Supabase · false: this browser only · null: not checked yet
+async function saveSharedKey(k) {
+  try {
+    if (k) await apiWrite("POST", "panel_settings?on_conflict=key", { key: "youtube_api_key", value: k, updated_at: new Date().toISOString() }, "resolution=merge-duplicates");
+    else await apiWrite("DELETE", "panel_settings?key=eq.youtube_api_key");
+    keyShared = true;
+  } catch (e) { keyShared = false; }
+}
+async function loadSharedKey() {
+  try {
+    const rows = await api("panel_settings?select=value&key=eq.youtube_api_key");
+    keyShared = true;
+    if (rows.length && rows[0].value) {
+      ytKey = rows[0].value;
+      try { localStorage.setItem("panel_yt_key", ytKey); } catch (e) {}
+    } else if (ytKey) {
+      await saveSharedKey(ytKey);          // this computer already had a key: share it
+    }
+  } catch (e) { keyShared = false; }
+  drawKeyBox(false);
+}
+
 function drawKeyBox(open) {
   if (ytKey && !open) {
-    $("ykeyBox").innerHTML = `<p class="note">Using your saved YouTube API key ••••${esc(ytKey.slice(-4))} · <a href="#" id="ykChange">change</a></p>`;
+    $("ykeyBox").innerHTML = `<p class="note">Using your saved YouTube API key ••••${esc(ytKey.slice(-4))} · <a href="#" id="ykChange">change</a>` +
+      (keyShared === false ? ` · <span style="color:#7a5a00">saved on this computer only — run <code>panel_settings.sql</code> in Supabase to use it on every computer</span>` : keyShared ? " · shared with all your computers" : "") + `</p>`;
     $("ykChange").onclick = e => { e.preventDefault(); drawKeyBox(true); };
     return;
   }
@@ -721,10 +746,12 @@ function drawKeyBox(open) {
     create a project, enable <b>YouTube Data API v3</b>, then go to <b>Credentials → Create credentials → API key</b>, and restrict the key to that API.
     <div class="keyrow" style="margin-top:10px"><input id="ykIn" placeholder="Paste the API key (starts with AIza…)" value="${esc(ytKey)}" autocomplete="off" spellcheck="false">
     <button class="btn" type="button" id="ykSave">Save key</button></div>
-    <p class="note">Kept only in this browser. About 100 searches a day are free.</p></div>`;
-  $("ykSave").onclick = () => {
+    <p class="note">Saved to your Supabase so every computer you sign in on uses it (only panel admins can see it). About 100 searches a day are free.</p></div>`;
+  $("ykSave").onclick = async () => {
     ytKey = $("ykIn").value.trim();
     try { ytKey ? localStorage.setItem("panel_yt_key", ytKey) : localStorage.removeItem("panel_yt_key"); } catch (e) {}
+    $("ykSave").disabled = true; $("ykSave").textContent = "Saving…";
+    await saveSharedKey(ytKey);
     drawKeyBox(false);
   };
 }
@@ -914,7 +941,7 @@ function setView(v) {
   document.body.classList.toggle("v-clips", v === "clips");
   document.querySelectorAll(".views button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   $("viewTitle").textContent = v === "clips" ? "Video clips" : "Activity panel";
-  if (v === "clips") { fillClipSelects(); drawKeyBox(false); loadClips(); }
+  if (v === "clips") { fillClipSelects(); drawKeyBox(false); if (keyShared === null) loadSharedKey(); loadClips(); }
   try { history.replaceState(null, "", v === "clips" ? "#clips" : location.pathname + location.search); } catch (e) {}
 }
 document.querySelectorAll(".views button").forEach(b => b.onclick = () => setView(b.dataset.view));
