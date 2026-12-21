@@ -197,6 +197,8 @@
     .send input, .send select { padding:9px 11px; border:1px solid var(--line); border-radius:9px; font-size:15px; background:#fff; color:var(--ink); }
     .send input { grid-column:1 / -1; }
     .sent { color:var(--green); font-weight:600; font-size:13.5px; }
+    .lang { justify-self:start; font-size:12px; font-weight:600; padding:2px 8px; border-radius:6px; }
+    .lang.ok { background:#dff5e8; color:#17703f; } .lang.no { background:#fff3cd; color:#7a5a00; }
     .autocat { display:flex; flex-direction:column; font-size:11.5px; color:var(--muted); gap:2px; }
     .autocat select { padding:6px 8px; font-size:13.5px; border-color:transparent; background:var(--bg); }
     .cliplist { display:grid; gap:10px; }
@@ -753,6 +755,7 @@ function drawResults() {
       ${v.playing && canEmbed ? "" : `<span class="len">${mmss(v.duration)}</span>`}</div>
     <div class="body">
       <h3><a href="https://www.youtube.com/watch?v=${esc(encodeURIComponent(v.id))}" target="_blank" rel="noopener">${esc(v.title)}</a></h3>
+      ${v.langOk === true ? `<span class="lang ok">✓ ${esc(LANGS[$("yLang").value] || "")}</span>` : v.langOk === false ? `<span class="lang no">⚠ May not be ${esc(LANGS[$("yLang").value] || "")}</span>` : ""}
       <div class="meta">${esc(v.channel)} · ${v.views != null ? nf.format(v.views) + " views · " : ""}${mmss(v.duration)} long</div>
       <div class="why">${v.why}</div>
       <div class="range"><div class="rt"><span>Clip: ${mmss(v.start)} – ${mmss(v.end)}</span><span>${Math.round(v.end - v.start)} s</span></div>
@@ -765,6 +768,34 @@ function drawResults() {
     </div></article>`).join("");
 }
 
+/* How to recognise each language in a YouTube video */
+const LANG_META = {
+  ml: { names: ["malayalam", "മലയാളം"], script: /[\u0D00-\u0D7F]/ },
+  mr: { names: ["marathi", "मराठी"], script: /[\u0900-\u097F]/, sameScript: ["hindi", "हिंदी", "हिन्दी"] },
+  hi: { names: ["hindi", "हिंदी", "हिन्दी"], script: /[\u0900-\u097F]/, sameScript: ["marathi", "मराठी"] },
+  ta: { names: ["tamil", "தமிழ்"], script: /[\u0B80-\u0BFF]/ },
+  te: { names: ["telugu", "తెలుగు"], script: /[\u0C00-\u0C7F]/ },
+  kn: { names: ["kannada", "ಕನ್ನಡ"], script: /[\u0C80-\u0CFF]/ },
+  bn: { names: ["bengali", "bangla", "বাংলা"], script: /[\u0980-\u09FF]/ },
+  gu: { names: ["gujarati", "ગુજરાતી"], script: /[\u0A80-\u0AFF]/ },
+  en: { names: ["english"], script: /[a-z]/i }
+};
+/* Higher = more likely to be in the chosen language */
+function langScore(x, lang) {
+  const m = LANG_META[lang]; if (!m) return 0;
+  const sn = x.snippet || {};
+  const title = (sn.title || "").toLowerCase(), tags = (sn.tags || []).join(" ").toLowerCase(), desc = (sn.description || "").slice(0, 800).toLowerCase();
+  let sc = 0;
+  const declared = (sn.defaultAudioLanguage || sn.defaultLanguage || "").toLowerCase();
+  if (declared) sc += declared.startsWith(lang) ? 6 : (lang !== "en" && declared.startsWith("en") ? -3 : -1);
+  if (m.names.some(n => title.includes(n))) sc += 4;
+  if (m.names.some(n => tags.includes(n))) sc += 2;
+  if (m.names.some(n => desc.includes(n))) sc += 1;
+  if (lang !== "en" && m.script.test(sn.title || "")) sc += m.sameScript ? 1 : 3;     // Marathi and Hindi share a script
+  if (m.sameScript && m.sameScript.some(n => (title + " " + tags).includes(n))) sc -= 4;
+  return sc;
+}
+
 async function runYtSearch(e) {
   e && e.preventDefault();
   const q = $("yq").value.trim();
@@ -773,7 +804,10 @@ async function runYtSearch(e) {
   $("ysb").disabled = true; $("ysb").textContent = "Searching…"; $("ymsg").innerHTML = "";
   try {
     const lang = $("yLang").value;
-    const s = await ytGet("search?part=snippet&type=video&maxResults=10&videoEmbeddable=true&safeSearch=moderate&q=" + encodeURIComponent(q) +
+    const meta = LANG_META[lang];
+    const own = meta && lang !== "en" ? meta.names[meta.names.length - 1] : "";          // e.g. मराठी
+    const q2 = own && !q.toLowerCase().includes(own) && !meta.names.some(n => q.toLowerCase().includes(n)) ? q + " " + own : q;
+    const s = await ytGet("search?part=snippet&type=video&maxResults=25&videoEmbeddable=true&safeSearch=moderate&q=" + encodeURIComponent(q2) +
       (lang ? "&relevanceLanguage=" + encodeURIComponent(lang) + "&regionCode=IN" : "") +
       ($("yShort").checked ? "&videoDuration=short" : ""));
     const ids = (s.items || []).map(x => x.id && x.id.videoId).filter(Boolean);
@@ -781,16 +815,24 @@ async function runYtSearch(e) {
     const d = await ytGet("videos?part=snippet,contentDetails,statistics&id=" + ids.join(","));
     const byId = {}; (d.items || []).forEach(x => byId[x.id] = x);
     const defTab = /stitch|blouse|kurti|churidar|saree|sew|tailor|embroider|തയ്യൽ|ബ്ലൗസ്|കുർത്തി|चूड़ीदार|सिलाई/i.test(q) ? "stitch" : "other";
-    found = ids.map(id => byId[id]).filter(Boolean).map(x => {
+    // best language match first, then YouTube's own order; keep the top 10
+    const ranked = ids.map((id, i) => ({ x: byId[id], i })).filter(o => o.x)
+      .map(o => ({ ...o, ls: lang ? langScore(o.x, lang) : 0 }))
+      .sort((a, b) => (b.ls >= 3) - (a.ls >= 3) || b.ls - a.ls || a.i - b.i).slice(0, 10);
+    const langOf = new Map(ranked.map(o => [o.x.id, o.ls]));
+    found = ranked.map(o => o.x).map(x => {
       const v = { id: x.id, title: x.snippet.title, channel: x.snippet.channelTitle, description: x.snippet.description,
         duration: isoDur(x.contentDetails.duration), views: x.statistics && x.statistics.viewCount != null ? +x.statistics.viewCount : null,
         thumb: (x.snippet.thumbnails && (x.snippet.thumbnails.high || x.snippet.thumbnails.medium || x.snippet.thumbnails.default) || {}).url || "",
-        tab: defTab, category: guessCat(q, x.snippet.title, x.snippet.tags, x.snippet.description), appTitle: x.snippet.title.slice(0, 90) };
+        langOk: lang ? langOf.get(x.id) >= 3 : null, tab: defTab, category: guessCat(q, x.snippet.title, x.snippet.tags, x.snippet.description), appTitle: x.snippet.title.slice(0, 90) };
       Object.assign(v, bestMinute(v, q));
       return v;
     }).filter(v => v.duration > 0);
     drawResults();
-    if (!canEmbed) $("ymsg").innerHTML = `<p class="note">Previews open on YouTube at the clip's start because this panel was opened as a file. To play the exact minute inside the panel, open the panel from a web address (see the setup notes).</p>`;
+    const nOk = found.filter(v => v.langOk).length;
+    if (lang && lang !== "en" && nOk < 4)
+      $("ymsg").innerHTML = `<div class="warn">Only ${nOk} of these ${found.length} videos look like ${esc(LANGS[lang] || lang)}. For more, type the search in ${esc(LANGS[lang] || lang)} too${lang === "mr" ? " (for example: केसांची काळजी, चेहऱ्याचा योग)" : lang === "ml" ? " (for example: ബ്ലൗസ് കട്ടിംഗ്)" : ""}.</div>`;
+    if (!canEmbed) $("ymsg").innerHTML += `<p class="note">Previews open on YouTube at the clip's start because this panel was opened as a file. To play the exact minute inside the panel, open the panel from a web address (see the setup notes).</p>`;
   } catch (err) {
     $("ymsg").innerHTML = `<div class="warn">${esc(err.message)}</div>`;
   } finally { $("ysb").disabled = false; $("ysb").textContent = "Search"; }
