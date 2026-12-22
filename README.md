@@ -1,4 +1,4 @@
-# Activity panel
+# Srujna panel
 
 Admin panel for the women's apps: രമ കൈത്താങ്ങ് (Rama Kaithangu), पिंकी पॉवर (PinkyPower) and ബീന കൂട്ടായി (Beena Koottayi).
 
