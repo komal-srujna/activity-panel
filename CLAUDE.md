@@ -1,4 +1,4 @@
-# Srujna panel: notes for Claude
+# Srujna: notes for Claude
 
 Admin panel for Komal's women's apps (source in the private repo `komal-srujna/women-apps`, see its CLAUDE.md).
 Live at https://komal-srujna.github.io/activity-panel/ (GitHub Pages from `main`, root). Push to `main` to update; the owner just reloads.
