@@ -20,7 +20,7 @@ Only emails listed in `panel_admins` can read anything (row-level security).
 
 ## Apps registry
 `APPS` near the top of the script: id -> name, short name, `lang`, optional `categories` and `shortVideos`.
-Current: `rama-kaithangu` (ml, tabs stitch/other), `pinkypower` (mr, self-care categories, short videos), `beena-koottayi` (ml, selfdefence/rights/safety).
+Current: `rama-kaithangu` (ml, tabs stitch/other), `pinkypower` (mr, self-care categories, short videos), `beena-koottayi` (ml, selfdefence/rights/safety), `preetipower` (mr, same setup as pinkypower).
 
 ## Database setup files (`sql/`, run in Supabase SQL Editor, all re-runnable)
 panel_setup.sql -> clips_setup.sql -> pinkypower_setup.sql -> panel_settings.sql; panel_fix_access.sql adds grants + reloads the API schema
