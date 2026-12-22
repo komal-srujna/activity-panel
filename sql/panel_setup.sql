@@ -115,7 +115,8 @@ from events
 where event in ('search', 'voice_search') and title is not null
 group by 1, 2, 3, 4;
 
--- YouTube cards opened per day
+-- YouTube cards and 1-minute clips opened per day
+-- (keep the same as the view in clips_setup.sql, so re-running either file gives the same result)
 create or replace view panel_videos_daily with (security_invoker = true) as
 select
   (created_at at time zone 'Asia/Kolkata')::date as day,
@@ -124,5 +125,5 @@ select
   count(*)                                         as opens,
   count(distinct device_id)                        as users
 from events
-where event = 'video_open' and video is not null
+where event in ('video_open', 'clip_open') and video is not null
 group by 1, 2, 3, 4;
